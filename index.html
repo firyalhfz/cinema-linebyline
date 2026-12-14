@@ -62,6 +62,11 @@
     text-decoration:none; color:var(--ink); font-size:13px;
   }
   .toc-item:hover { background:var(--accent-soft); color:var(--accent); }
+  .toc-item.active {
+    background:var(--accent-soft); color:var(--accent); font-weight:700;
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .toc-item.active .toc-range { color:var(--accent); }
   .toc-name { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12px; }
   .toc-range { color:var(--muted); font-size:11px; white-space:nowrap; }
   .sec { margin-bottom:26px; scroll-margin-top:76px; }
@@ -127,6 +132,9 @@
     .toc summary {
       display:flex; align-items:center; justify-content:space-between; gap:8px;
       padding:10px 6px; font-weight:700; font-size:13.5px;
+    }
+    .toc summary > span:first-child {
+      min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
     }
     .toc summary::after { content:"▾"; color:var(--muted); font-size:12px; }
     .toc details[open] summary::after { content:"▴"; }
@@ -202,7 +210,7 @@
 <div class="layout">
   <nav class="toc" aria-label="Daftar isi">
     <details id="tocDetails" open>
-      <summary>Daftar isi <span class="toc-range">27 bagian</span></summary>
+      <summary><span>Daftar isi&nbsp; <span class="toc-range" id="tocNow">27 bagian</span></span></summary>
       <div class="toc-list">
         <div class="toc-title">Daftar isi</div>
         <a class="toc-item" href="#sec-0"><span class="toc-name">Header, makro, tipe data &amp; prototipe</span><span class="toc-range">L1-60</span></a><a class="toc-item" href="#sec-1"><span class="toc-name">clearInputBuffer()</span><span class="toc-range">L61-71</span></a><a class="toc-item" href="#sec-2"><span class="toc-name">initSeats()</span><span class="toc-range">L73-79</span></a><a class="toc-item" href="#sec-3"><span class="toc-name">seedInitialMovies()</span><span class="toc-range">L81-110</span></a><a class="toc-item" href="#sec-4"><span class="toc-name">getGenreName()</span><span class="toc-range">L112-121</span></a><a class="toc-item" href="#sec-5"><span class="toc-name">findMovieIndexById()</span><span class="toc-range">L123-128</span></a><a class="toc-item" href="#sec-6"><span class="toc-name">readLine()</span><span class="toc-range">L130-142</span></a><a class="toc-item" href="#sec-7"><span class="toc-name">isAllDigits()</span><span class="toc-range">L144-150</span></a><a class="toc-item" href="#sec-8"><span class="toc-name">hasNonSpace()</span><span class="toc-range">L152-157</span></a><a class="toc-item" href="#sec-9"><span class="toc-name">readLongInRange()</span><span class="toc-range">L159-169</span></a><a class="toc-item" href="#sec-10"><span class="toc-name">isValidShowtime()</span><span class="toc-range">L171-178</span></a><a class="toc-item" href="#sec-11"><span class="toc-name">showAllMovies()</span><span class="toc-range">L180-202</span></a><a class="toc-item" href="#sec-12"><span class="toc-name">addNewMovie()</span><span class="toc-range">L204-248</span></a><a class="toc-item" href="#sec-13"><span class="toc-name">displaySeatMap()</span><span class="toc-range">L250-268</span></a><a class="toc-item" href="#sec-14"><span class="toc-name">generateBookingCode()</span><span class="toc-range">L270-281</span></a><a class="toc-item" href="#sec-15"><span class="toc-name">bookSeatForMovie()</span><span class="toc-range">L283-361</span></a><a class="toc-item" href="#sec-16"><span class="toc-name">showSeatMapMenu()</span><span class="toc-range">L363-398</span></a><a class="toc-item" href="#sec-17"><span class="toc-name">bookSeats()</span><span class="toc-range">L400-417</span></a><a class="toc-item" href="#sec-18"><span class="toc-name">toLowerStr()</span><span class="toc-range">L419-423</span></a><a class="toc-item" href="#sec-19"><span class="toc-name">swapMovies()</span><span class="toc-range">L425-429</span></a><a class="toc-item" href="#sec-20"><span class="toc-name">searchMovies()</span><span class="toc-range">L431-468</span></a><a class="toc-item" href="#sec-21"><span class="toc-name">compareMovies()</span><span class="toc-range">L470-480</span></a><a class="toc-item" href="#sec-22"><span class="toc-name">sortMovies()</span><span class="toc-range">L482-509</span></a><a class="toc-item" href="#sec-23"><span class="toc-name">printLine()</span><span class="toc-range">L511-514</span></a><a class="toc-item" href="#sec-24"><span class="toc-name">formatRupiah()</span><span class="toc-range">L516-537</span></a><a class="toc-item" href="#sec-25"><span class="toc-name">showStatistics()</span><span class="toc-range">L539-623</span></a><a class="toc-item" href="#sec-26"><span class="toc-name">main()</span><span class="toc-range">L625-688</span></a>
@@ -244,6 +252,7 @@
     });
     count.textContent = term ? (shown + ' cocok') : (total + ' baris');
     empty.style.display = (term && shown === 0) ? 'block' : 'none';
+    updateActive();
   }
   q.addEventListener('input', apply);
 
@@ -259,11 +268,52 @@
     });
   });
 
-  // Tombol kembali ke atas (muncul setelah scroll jauh)
+  // Scroll spy: tandai item daftar isi yang sedang dibaca
+  const tocLinks = Array.from(document.querySelectorAll('.toc-item'));
+  const tocNow = document.getElementById('tocNow');
+  let lastActive = null;
+  function updateActive() {
+    const visible = secs.filter(s => s.style.display !== 'none');
+    if (!visible.length) return;
+    const offset = window.innerWidth < 981 ? 130 : 110;
+    const y = window.scrollY + offset;
+    let current = visible[0];
+    for (const s of visible) {
+      if (s.offsetTop <= y) current = s; else break;
+    }
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+      current = visible[visible.length - 1];
+    }
+    if (current === lastActive) return;
+    lastActive = current;
+    tocLinks.forEach(a => {
+      const on = a.getAttribute('href') === '#' + current.id;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    });
+    if (tocNow) {
+      const link = tocLinks.find(a => a.getAttribute('href') === '#' + current.id);
+      const nm = link ? link.querySelector('.toc-name').textContent : '';
+      tocNow.textContent = nm || (visible.length + ' bagian');
+    }
+  }
+
+  // Tombol kembali ke atas (muncul setelah scroll jauh) + scroll spy
   const totop = document.getElementById('totop');
   function onScroll() { totop.classList.toggle('show', window.scrollY > 600); }
-  window.addEventListener('scroll', onScroll, { passive:true });
+  let ticking = false;
+  window.addEventListener('scroll', () => {
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        onScroll();
+        updateActive();
+      });
+    }
+  }, { passive:true });
   onScroll();
+  updateActive();
 
   // angka baris di kanan tombol cetak jangan ikut di-print, sudah diatur CSS
   document.querySelectorAll('.ln').forEach(a => {
